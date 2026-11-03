@@ -1,9 +1,13 @@
 """
 Rutas FastAPI, sesión y control de acceso.
 
-Consultor: hasta /versiones, /parcializado y /proyeccion (GET). Admin: Data, Historial, Config, Usuarios,
-Datos antiguos, POST de generar/importar y alta de estudiantes.
-Las plantillas reciben es_admin y el usuario de sesión vía _render.
+Consultor: Inicio, Estudiante, Seguimiento, Proyección, Metas (solo lectura),
+Gráficas, Información, Versiones (listar y descargar) y Parcializado.
+Admin: además Data, Historial, Configuración, Usuarios, Datos antiguos,
+generar o importar versiones, alta manual y guardar metas.
+
+Sesión: cookie humanidades_sesion, 12 horas, solo en 127.0.0.1:8765.
+Las plantillas reciben es_admin y el usuario vía _render.
 """
 
 from __future__ import annotations
@@ -643,7 +647,7 @@ def _tabs_ficha(request: Request, ficha: dict | None) -> tuple[str, str]:
         )
     if cat not in cats:
         cat = cats[0] if cats else "academico"
-    if sec not in {"notas", "nueva", "grado", "horario"}:
+    if sec not in {"notas", "nueva", "grado"}:
         sec = "notas"
     return cat, sec
 
@@ -836,6 +840,12 @@ async def pagina_seguimiento(
     beca: list[str] = Query(default=[]),
     motivo: list[str] = Query(default=[]),
 ) -> HTMLResponse:
+    if cat == "propio":
+        cat = "priorizado"
+        if not any(str(m).casefold() == "propio" for m in motivo):
+            motivo = [*motivo, "Propio"]
+    if cat == "alertas":
+        cat = "general"
     data = listar_seguimiento(
         cat_id=cat,
         vista=vista,
@@ -1964,6 +1974,7 @@ def _programar_navegador(url: str, delay: float = 0.8) -> None:
 
 
 def main(host: str = "127.0.0.1", port: int = 8765, *, open_browser: bool = True) -> None:
+    """Arranca Uvicorn. En desarrollo recarga el código; el instalable no."""
     if _es_instalacion_local():
         _run_empaquetado(host, port, open_browser=open_browser)
         return

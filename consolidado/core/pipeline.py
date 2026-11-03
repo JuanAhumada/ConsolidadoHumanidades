@@ -238,6 +238,9 @@ def generar_dataframe_consolidado(
         columnas_materias=columnas_materias,
         tipos_partes=tipos_partes,
     )
+    # Documentos, permanencia y priorizados no crean filas: solo completan
+    # identificaciones que ya salieron de matriculados. La prioridad va al final.
+    # Datos antiguos (carpeta_fuentes) no mezcla marcas globales ni altas manuales.
     consolidado = _unir_documentos_adicionales(consolidado, cfg, base, carpeta=carpeta)
     consolidado = aplicar_permanencia(consolidado, cfg, base, carpeta=carpeta)
     consolidado = completar_cohorte_por_ingreso(consolidado)

@@ -1,10 +1,22 @@
 #!/bin/bash
+# Al primer doble clic instala (si hace falta) y luego abre la aplicación.
 HERE="$(cd "$(dirname "$0")/../../.." && pwd)"
 APP="$HERE/app"
 VENV_PY="$APP/.venv/bin/python"
+INSTALAR="$HERE/Instalar.command"
+
+if command -v xattr >/dev/null 2>&1; then
+  xattr -cr "$HERE" 2>/dev/null || true
+fi
 
 if [ ! -x "$VENV_PY" ]; then
-  osascript -e 'display dialog "Primero abra Instalar (en la misma carpeta que esta aplicación).\n\nSi macOS bloquea el archivo: clic derecho → Abrir." buttons {"Entendido"} default button 1 with icon caution' >/dev/null
+  if [ -f "$INSTALAR" ]; then
+    chmod +x "$INSTALAR" 2>/dev/null || true
+    osascript -e 'display dialog "Es la primera vez. Se abrirá Terminal para instalar (unos minutos). Si macOS pide la contraseña, es para instalar Python." buttons {"Continuar"} default button 1 with title "Consolidado de Humanidades"' >/dev/null 2>&1 || true
+    open -a Terminal "$INSTALAR"
+    exit 0
+  fi
+  osascript -e 'display dialog "Falta el instalador junto a esta aplicación. Extraiga el ZIP completo y abra «Instalar en Mac.html»." buttons {"Entendido"} default button 1 with title "Consolidado de Humanidades" with icon caution' >/dev/null 2>&1 || true
   exit 1
 fi
 

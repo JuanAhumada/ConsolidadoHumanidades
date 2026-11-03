@@ -2,14 +2,16 @@
 
 Aplicación para fusionar Excels de estudiantes (matriculados, becas, priorizados, alertas, horarios) en un consolidado con puntaje de prioridad, fichas, seguimiento y versiones históricas.
 
-La interfaz principal es **web** (FastAPI). También hay GUI de escritorio y CLI. Versión **beta 0.10**. Usuario inicial: **admin** / **admin**.
+La interfaz principal es **web** (FastAPI). También hay GUI de escritorio y CLI. Versión **0.10-beta** (beta 0.10). Usuario inicial: **admin** / **admin**.
+
+Guías: [manual de usuario](docs/MANUAL_USUARIO.md) y [manual técnico](docs/MANUAL_TECNICO.md). Dentro de la aplicación, el signo **?** de cada pantalla abre la misma ayuda.
 
 ## Descargas
 
 | Sistema | Paquete | Cómo se instala |
 |---------|---------|-----------------|
 | **Windows** | [ConsolidadoHumanidades-Windows.zip](https://github.com/JuanAhumada/ConsolidadoHumanidades/raw/Torre/release/ConsolidadoHumanidades-Windows.zip) | Extraiga y pulse `ConsolidadoHumanidades.exe`. Incluye **Archivos iniciales.zip**. Este ZIP va con Git LFS (véase más abajo). |
-| **macOS** | [ConsolidadoHumanidades-macOS.zip](https://github.com/JuanAhumada/ConsolidadoHumanidades/raw/Torre/release/ConsolidadoHumanidades-macOS.zip) | Extraiga, pulse `Instalar.command` (hace falta **Python 3.11+** de [python.org](https://www.python.org/downloads/macos/)) y luego **Consolidado Humanidades**. Si macOS bloquea el archivo: clic derecho → Abrir. |
+| **macOS** | [ConsolidadoHumanidades-macOS.zip](https://github.com/JuanAhumada/ConsolidadoHumanidades/raw/Torre/release/ConsolidadoHumanidades-macOS.zip) | Extraiga y abra `Instalar en Mac.html`. Copie el comando, péguelo en Terminal y listo: quita el bloqueo de Apple, instala Python si falta y abre la aplicación. Después, doble clic en **Consolidado Humanidades**. |
 | **Linux** | [ConsolidadoHumanidades-Linux.zip](https://github.com/JuanAhumada/ConsolidadoHumanidades/raw/Torre/release/ConsolidadoHumanidades-Linux.zip) | Extraiga, `chmod +x Instalar.sh Abrir.sh` y `./Instalar.sh` (**Python 3.11+** y `python3-venv`; en Debian/Ubuntu también `python3-tk`). |
 
 Los tres paquetes incluyen **Archivos iniciales.zip**: cárguelo en **Data → Paquete inicial**. El **Download ZIP** de GitHub **no** baja los archivos LFS; el de Windows hay que bajarlo por el enlace de arriba o clonar con `git lfs pull`.
@@ -73,8 +75,8 @@ Abre la web en el navegador. Usuario inicial: **admin** / **admin** (cámbielo e
 
 ## Roles
 
-- **consulta:** Inicio, Estudiante, Seguimiento, Metas, Gráficas, Información, Versiones (listar/descargar).
-- **admin:** lo anterior más Datos antiguos, Historial, Data, Configuración, Usuarios y generar/importar.
+- **consulta:** Inicio, Estudiante, Seguimiento, Proyección a grado, Metas (solo lectura), Gráficas, Información, Versiones (listar y descargar) y Parcializado.
+- **admin:** lo anterior más Datos antiguos, Historial, Data, Configuración, Usuarios, generar o importar versiones, alta manual de estudiantes y editar metas.
 
 ## Flujo de datos
 
@@ -90,19 +92,19 @@ Hay **una sola base SQLite** (`datos/consolidado.db`). Los libros `bd1`, `bd12`,
 
 ### Periodo de la versión vs periodo del estudiante
 
-- **Periodo de la versión:** sale de la fecha del corte (ene–jun → `YYYY-1`, jul–dic → `YYYY-2`).
+- **Periodo de la versión:** el valor de `Periodo actual` más frecuente entre los estudiantes del corte. Si nadie lo trae, se usa la fecha: ene–jun → `YYYY-1`, jul–dic → `YYYY-2`.
 - **Periodo actual del estudiante:** `COD_PERIODO` / `COD_PENSUM` de BD1 y BD12, 5 dígitos (`20261` → `2026-1`). Es el que muestra el horario de la ficha.
 
 ## Excel fuente → SQLite y módulos
 
-Para **poder generar** el consolidado hacen falta **cuatro** libros. El resto es opcional: el módulo queda vacío o incompleto.
+Para **poder generar** el consolidado hacen falta **tres** libros: matriculados activos, grupos priorizados y becas. El resto es opcional: el módulo queda vacío o incompleto.
 
-`bd1` y `bd12` son los únicos que **crean estudiantes**. El resto **solo enriquecen** a quien ya salió de matriculados (o de un alta manual).
+`bd1`, `bd12` y `bd3` **crean filas**. `bd12` no es obligatorio; si se carga, entra la población de entrenamiento. El resto **solo enriquece** a quien ya está (o a un alta manual).
 
 | Excel | Archivo | ¿Obligatorio? | Tabla SQL | Módulos que lo usan |
 |-------|---------|---------------|-----------|---------------------|
 | **bd1** Matriculados activos | `bd1.xlsx` (`BASE` + `HORARIO`) | **Sí** | `estudiantes_base` (datos, horario, periodo) | Ficha, Horario, Inicio, Seguimiento, Gráficas, Parcializado, Versiones |
-| **bd12** Matriculados entrenamiento | `bd12.xlsx` | **Sí** | Igual que bd1 | Los mismos (población de entrenamiento) |
+| **bd12** Matriculados entrenamiento | `bd12.xlsx` | No | Igual que bd1 | Los mismos (población de entrenamiento), si el libro está cargado |
 | **bd2** Grupos priorizados | `bd2.xlsx` | **Sí** | `estudiantes_priorizado` | Ficha Priorizado, Seguimiento Priorizado, puntaje |
 | **bd_prio_psi** / **bd_prio_lic** | priorizado enriquecido | No | `estudiantes_priorizado` (adaptación / ruta) | Ficha Priorizado y Ruta, puntaje |
 | **bd3** Becas y crédito | `bd3.xlsx` | **Sí** | `estudiantes_rendimiento` | Ficha Becas, Seguimiento Beca, puntaje |
@@ -172,7 +174,7 @@ Al cargar, los defaults se fusionan con el JSON: columnas nuevas del código se 
 | `datos/historico/` | Fuentes de Datos antiguos (no toca `entrada`) |
 | `datos/consolidado.db` | SQLite |
 | `salida/` | Excel generado por versión |
-| `docs/` | Manual técnico |
+| `docs/` | Manual de usuario y manual técnico |
 | `empaque/` | Lanzador Windows y paquetes Mac/Linux |
 | `consolidado/` | Código |
 
@@ -194,7 +196,10 @@ consolidado/
     prioridad.py        Puntaje y nivel
     seguimiento.py      Listas de Seguimiento (nivel ≥ 1)
     ficha_estudiante.py Vista de la ficha
+    proyeccion_grado.py Próximos a grado
+    parcializado.py     Excel recortado por columnas y carrera
     colores_programa.py Color por carrera
+    actualizacion.py    Buscar e instalar una versión nueva del paquete
   storage/              SQLite y datos globales
     db.py               Schema, versiones, filas
     periodos.py         Backfill de Periodo actual
@@ -218,15 +223,15 @@ Para seguir un cambio:
 4. **Nuevo campo persistente** → `db.py` (schema + `fila_json`) y, si aplica, `_CAMPOS_INDEXABLES`.
 5. **Periodo del estudiante** → `normalizacion.formatear_periodo_cod` y `storage/periodos.py`.
 
-No mezcle el periodo de la **versión** (`periodo_desde_fecha`) con el **Periodo actual** del alumno.
+No mezcle el periodo de la **versión** (`periodo_de_consolidado`; si no hay datos, `periodo_desde_fecha`) con el **Periodo actual** del alumno.
 
 ## Ejecutable
 
 - **Windows:** doble clic en `ConsolidadoHumanidades.exe`. No se abre una terminal. Si falla el arranque, aparece una tarjeta.
-- **Mac:** extraiga el ZIP, pulse **Instalar** y luego **Consolidado Humanidades**.
+- **Mac:** extraiga el ZIP y abra **Instalar en Mac.html**. El comando que copia quita el bloqueo de Apple e instala lo que falte. Después, doble clic en **Consolidado Humanidades**.
 - **Linux:** extraiga el ZIP y ejecute `./Instalar.sh`.
 
-El manual de uso está dentro de la web: signo **?** (esquina superior derecha).
+El manual de uso está en `docs/MANUAL_USUARIO.md` y, dentro de la web, en el signo **?** (esquina superior derecha).
 
 ```bat
 build_exe.bat

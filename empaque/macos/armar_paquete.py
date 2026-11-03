@@ -70,7 +70,7 @@ def _es_ejecutable(ruta: Path) -> bool:
 
 def _bytes_texto(ruta: Path) -> bytes:
     data = ruta.read_bytes()
-    if _es_ejecutable(ruta) or ruta.suffix.lower() in {".plist", ".txt", ".sh", ".command"}:
+    if _es_ejecutable(ruta) or ruta.suffix.lower() in {".plist", ".txt", ".html", ".sh", ".command"}:
         data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
     return data
 
@@ -153,6 +153,7 @@ def _armar_macos() -> int:
 
     with zipfile.ZipFile(DESTINO, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         _escribir(zf, MACOS_DIR / "LEEME.txt", f"{CARPETA_ZIP}/LEEME.txt")
+        _escribir(zf, MACOS_DIR / "Instalar en Mac.html", f"{CARPETA_ZIP}/Instalar en Mac.html")
         _escribir(zf, MACOS_DIR / "Instalar.command", f"{CARPETA_ZIP}/Instalar.command")
         _escribir(zf, MACOS_DIR / "Abrir.command", f"{CARPETA_ZIP}/Abrir.command")
 

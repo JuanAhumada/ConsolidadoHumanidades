@@ -2147,6 +2147,22 @@ body.page-ficha .sidebar {
   flex-wrap: wrap;
 }
 
+.ficha-desplegable {
+  margin: 0.2rem 1rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.ficha-desplegable > summary {
+  cursor: pointer;
+  padding: 0.85rem 0.15rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ficha-desplegable .ficha-horario {
+  margin-bottom: 0.85rem;
+}
+
 .ficha-horario {
   background: var(--surface);
   border: 1px solid var(--line);

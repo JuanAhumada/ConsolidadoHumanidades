@@ -1,5 +1,7 @@
 # Paquetes de instalación
 
+Versión **0.10-beta** (beta 0.10).
+
 Descargas (rama `Torre`):
 
 - [Windows](https://github.com/JuanAhumada/ConsolidadoHumanidades/raw/Torre/release/ConsolidadoHumanidades-Windows.zip)
@@ -21,11 +23,11 @@ Si algo falla, aparece una tarjeta en pantalla. El manual de cada pestaña está
 
 Extraiga `ConsolidadoHumanidades-macOS.zip`. En la carpeta verá:
 
-- `Instalar.command` — primera vez: crea el entorno e instala dependencias (hace falta **Python 3.11 o superior**; si no lo tiene, instálelo en [python.org](https://www.python.org/downloads/macos/)).
-- `Consolidado Humanidades.app` o `Abrir.command` — para entrar después de instalar.
+- `Instalar en Mac.html` — ábralo primero. Copie el comando y péguelo en Terminal. Quita el bloqueo de Apple, instala Python 3.11+ si no está (pide la contraseña) y abre la aplicación.
+- `Consolidado Humanidades` — para entrar las veces siguientes. La primera vez también puede instalar, si macOS deja abrirla.
 - `Archivos iniciales.zip` — igual que en Windows, cárguelo en **Data**.
 
-Si macOS avisa que no se puede abrir, clic derecho en `Instalar.command` → **Abrir**. Deje juntas las carpetas `app` y la aplicación; no mueva solo el `.app`.
+Deje juntas la aplicación y la carpeta `app`. No mueva solo el `.app`.
 
 ## Linux
 

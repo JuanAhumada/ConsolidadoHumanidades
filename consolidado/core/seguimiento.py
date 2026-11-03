@@ -1,8 +1,9 @@
 """
-Seguimiento: estudiantes con nivel de prioridad ≥ 1.
+Seguimiento: estudiantes activos con nivel de prioridad ≥ 1.
 
-Categorías: General (puntaje total), componentes de puntaje y Alertas.
-El listado web muestra nombre + puntaje; el check es global (contactados).
+Pestañas: General, Beca, Priorizado, Repitiendo, Reintegro, Activación, Ruta y Notas.
+«Propio» no es pestaña: es un filtro dentro de Priorizado.
+El check de contactado es global (priorizados_contactados), no por versión.
 """
 
 from __future__ import annotations
@@ -34,10 +35,8 @@ CATEGORIAS_SEGUIMIENTO: tuple[dict[str, str], ...] = (
     {"id": "priorizado", "titulo": "Priorizado", "columna": "Ptje Priorizado", "grupo": "puntaje"},
     {"id": "repitiendo", "titulo": "Repitiendo", "columna": "Ptje Repitiendo", "grupo": "puntaje"},
     {"id": "reintegro", "titulo": "Reintegro", "columna": "Ptje Reintegro", "grupo": "puntaje"},
-    {"id": "propio", "titulo": "Propio", "columna": "Ptje Propio", "grupo": "puntaje"},
     {"id": "activacion", "titulo": "Activación", "columna": "Ptje Activacion", "grupo": "puntaje"},
     {"id": "ruta", "titulo": "Ruta", "columna": "Ptje Ruta", "grupo": "puntaje"},
-    {"id": "alertas", "titulo": "Alertas", "columna": "", "grupo": "alertas"},
     {"id": "notas", "titulo": "Notas", "columna": "", "grupo": "notas"},
 )
 
@@ -72,6 +71,10 @@ def _texto(val: Any) -> str:
 
 def categoria_seguimiento(cat_id: str) -> dict[str, str]:
     clave = (cat_id or "general").strip().lower()
+    if clave == "propio":
+        clave = "priorizado"
+    if clave == "alertas":
+        clave = "general"
     for cat in CATEGORIAS_SEGUIMIENTO:
         if cat["id"] == clave:
             return cat
@@ -116,7 +119,7 @@ def _fila_base(fila: dict[str, Any], ids_contactados: set[str]) -> dict[str, Any
         "puntaje_txt": fmt_pts(puntaje),
         "priorizado": _es_valor_true(fila.get("Priorizado")),
         "motivo": _texto(fila.get("Motivo Prio.")),
-        "motivos_prio": partir_items(_texto(fila.get("Motivo Prio."))),
+        "motivos_prio": _motivos_con_propio(fila),
         "detalle_gprio": _texto(fila.get("Detalle GPrio.")),
         "detalle_prioridad": _texto(fila.get("Detalle prioridad")),
         "telefono": _texto(fila.get("Teléfono celular")),
@@ -171,8 +174,21 @@ def _entra_en_categoria(item: dict[str, Any], cat: dict[str, str]) -> bool:
     if cid == "notas":
         return int(item.get("n_notas") or 0) > 0
     if cid == "priorizado":
-        return item["ptje_priorizado"] > 0 or item["priorizado"]
+        return (
+            item["ptje_priorizado"] > 0
+            or item["priorizado"]
+            or item["ptje_propio"] > 0
+        )
     return _puntaje_categoria(item, cat) > 0
+
+
+def _motivos_con_propio(fila: dict[str, Any]) -> list[str]:
+    motivos = partir_items(_texto(fila.get("Motivo Prio.")))
+    if _numero(fila.get("Ptje Propio")) > 0 and not any(
+        m.casefold() == "propio" for m in motivos
+    ):
+        motivos.append("Propio")
+    return motivos
 
 
 def _tiene_tipo(partes: list[str], seleccion: list[str]) -> bool:

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Instalar Consolidado de Humanidades</title>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      margin: 0;
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      background: #f4f1ea;
+      color: #1c1915;
+    }
+    main {
+      max-width: 38rem;
+      margin: 2.5rem auto;
+      padding: 1.6rem 1.7rem 1.8rem;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 12px 40px rgba(40, 24, 8, 0.08);
+    }
+    h1 { font-size: 1.55rem; line-height: 1.2; margin: 0 0 .4rem; }
+    .lead { margin: 0 0 1.2rem; color: #4a433a; }
+    ol { margin: 0 0 1rem; padding-left: 1.2rem; }
+    li { margin: .45rem 0; }
+    button {
+      font: inherit;
+      font-weight: 650;
+      border: 0;
+      border-radius: 10px;
+      padding: .7rem 1rem;
+      background: #7a1212;
+      color: #fff;
+      cursor: pointer;
+    }
+    button.secundario { background: #efe8dc; color: #1c1915; margin-left: .4rem; }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-all;
+      background: #f7f4ee;
+      border-radius: 10px;
+      padding: .8rem .9rem;
+      font-size: .82rem;
+    }
+    .aviso {
+      display: none;
+      margin: 0 0 1rem;
+      padding: .7rem .85rem;
+      border-radius: 10px;
+      background: #fde8e4;
+    }
+    .ok { margin: .8rem 0 0; color: #1e5a38; font-weight: 650; }
+    .nota { margin: 1rem 0 0; color: #5c564e; font-size: .92rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Instalar en Mac</h1>
+    <p class="lead">Un solo paso en Terminal. Quita el bloqueo de Apple, instala lo que falte (también Python, si no está) y abre la aplicación.</p>
+    <p class="aviso" id="aviso"></p>
+    <ol>
+      <li>Pulse <strong>Copiar comando</strong>.</li>
+      <li>Abra Terminal: pulse <strong>Cmd + Espacio</strong>, escriba <strong>Terminal</strong> y pulse Enter.</li>
+      <li>Pegue con <strong>Cmd + V</strong> y pulse Enter. Si macOS pide la contraseña, es para instalar Python desde python.org.</li>
+      <li>Cuando termine se abre la aplicación. Usuario <strong>admin</strong>, clave <strong>admin</strong>.</li>
+    </ol>
+    <p>
+      <button type="button" id="copiar">Copiar comando</button>
+      <button type="button" class="secundario" id="seleccionar">Seleccionar el texto</button>
+    </p>
+    <pre id="comando"></pre>
+    <p class="ok" id="copiado" hidden>Comando copiado. Péguelo en Terminal.</p>
+    <p class="nota">Las próximas veces basta el doble clic en <strong>Consolidado Humanidades</strong>. No separe esa aplicación de la carpeta <strong>app</strong>. Si vuelve a instalar, no se borran los datos.</p>
+  </main>
+  <script>
+    var aviso = document.getElementById("aviso");
+    var ruta = decodeURIComponent(location.pathname || "");
+    var carpeta = ruta.replace(/\/[^/]+$/, "");
+    if (!carpeta || ruta.indexOf("/var/folders/") !== -1 || ruta.toLowerCase().indexOf(".zip") !== -1) {
+      aviso.style.display = "block";
+      aviso.textContent = "Extraiga el ZIP primero y abra este archivo dentro de la carpeta ConsolidadoHumanidades, no desde el ZIP.";
+    }
+    function entreComillas(texto) {
+      return "'" + String(texto).replace(/'/g, "'\\''") + "'";
+    }
+    var comando = "cd " + entreComillas(carpeta) + " && xattr -dr com.apple.quarantine . && bash Instalar.command";
+    var caja = document.getElementById("comando");
+    caja.textContent = comando;
+    document.getElementById("copiar").addEventListener("click", function () {
+      var listo = function () {
+        document.getElementById("copiado").hidden = false;
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(comando).then(listo, function () {
+          seleccionar();
+        });
+      } else {
+        seleccionar();
+      }
+    });
+    function seleccionar() {
+      var rango = document.createRange();
+      rango.selectNodeContents(caja);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(rango);
+    }
+    document.getElementById("seleccionar").addEventListener("click", seleccionar);
+  </script>
+</body>
+</html>

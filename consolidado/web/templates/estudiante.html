@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Estudiante{% endblock %}
+{% block title %}Consulta individual{% endblock %}
 {% block body_class %}{% if ficha %}page-ficha{% elif alta %}page-alta{% endif %}{% endblock %}
 {% block content %}
 {% set cat_sel = ficha_cat or 'academico' %}
@@ -323,6 +323,56 @@
                 </div>
                 {% endfor %}
               </div>
+              {% if cat.clave == 'academico' %}
+              <details class="ficha-desplegable">
+                <summary>Horario</summary>
+                {% if ficha.horario %}
+                <section class="ficha-horario" data-n="{{ ficha.horario.n_dias }}">
+                  <header class="ficha-horario-head">
+                    {% if ficha.horario.periodo %}<span class="ficha-horario-periodo">{{ ficha.horario.periodo }}</span>{% elif ficha.periodo %}<span class="ficha-horario-periodo">{{ ficha.periodo }}</span>{% endif %}
+                    {% if ficha.horario.campos %}
+                    <div class="ficha-horario-extra">
+                      {% for campo in ficha.horario.campos %}
+                      <span>{{ campo.etiqueta }}: <strong>{{ campo.valor }}</strong></span>
+                      {% endfor %}
+                    </div>
+                    {% endif %}
+                  </header>
+                  {% if ficha.horario.dias %}
+                  <div class="ficha-horario-dias" role="tablist" aria-label="Día de la semana">
+                    <button type="button" class="btn sm ficha-dia-tab" data-dia="todos" aria-selected="true">Todos</button>
+                    {% for dia in ficha.horario.dias %}
+                    <button type="button" class="btn sm secondary ficha-dia-tab" data-dia="{{ dia }}" aria-selected="false">{{ dia }}</button>
+                    {% endfor %}
+                  </div>
+                  <div class="ficha-semana-scroll">
+                  <div class="ficha-semana" data-n="{{ ficha.horario.dias|length }}">
+                    {% for dia in ficha.horario.dias %}
+                    <div class="ficha-dia{% if dia == 'Virtual' %} ficha-dia-virtual{% endif %}" data-dia="{{ dia }}">
+                      <h4>{{ dia }}</h4>
+                      {% for m in ficha.horario.por_dia[dia] %}
+                      <article class="ficha-clase">
+                        {% if m.fin %}
+                        <p class="ficha-clase-hora">{{ m.inicio }} – {{ m.fin }}</p>
+                        {% else %}
+                        <p class="ficha-clase-hora">{{ m.horario or m.inicio or 'Virtual' }}</p>
+                        {% endif %}
+                        <p class="ficha-clase-nom">{{ m.nombre }}{% if m.repite_veces %} <span class="ficha-clase-repite">{% if m.repite_veces == 1 %}Repite 1 vez{% else %}Repite {{ m.repite_veces }} veces{% endif %}</span>{% endif %}</p>
+                        {% if m.modalidad %}<p class="ficha-clase-mod">{{ m.modalidad }}{% if m.codigo %} · {{ m.codigo }}{% endif %}</p>{% endif %}
+                        {% if m.profesor != '—' %}<p class="ficha-clase-prof">{{ m.profesor }}</p>{% endif %}
+                      </article>
+                      {% endfor %}
+                    </div>
+                    {% endfor %}
+                  </div>
+                  </div>
+                  {% endif %}
+                </section>
+                {% else %}
+                <p class="muted" style="padding:0.8rem 1rem;">No hay horario cargado para este periodo.</p>
+                {% endif %}
+              </details>
+              {% endif %}
             {% endif %}
           </section>
         </div>
@@ -330,12 +380,11 @@
       </div>
     </section>
 
-    <section class="ficha-pane" aria-label="Notas, proyección y horario">
+    <section class="ficha-pane" aria-label="Notas y proyección">
       <div class="ficha-pane-tabs" role="tablist" data-tabs="sec">
         <button type="button" class="btn sm ficha-tab{% if sec_sel != 'notas' %} secondary{% endif %}" role="tab" data-tab="notas" aria-selected="{% if sec_sel == 'notas' %}true{% else %}false{% endif %}">Notas{% if ficha.notas_n %} <span class="ficha-tab-n">{{ ficha.notas_n }}</span>{% endif %}</button>
         <button type="button" class="btn sm ficha-tab{% if sec_sel != 'nueva' %} secondary{% endif %}" role="tab" data-tab="nueva" aria-selected="{% if sec_sel == 'nueva' %}true{% else %}false{% endif %}">Nueva nota</button>
         <button type="button" class="btn sm ficha-tab{% if sec_sel != 'grado' %} secondary{% endif %}" role="tab" data-tab="grado" aria-selected="{% if sec_sel == 'grado' %}true{% else %}false{% endif %}">Proyección</button>
-        <button type="button" class="btn sm ficha-tab{% if sec_sel != 'horario' %} secondary{% endif %}" role="tab" data-tab="horario" aria-selected="{% if sec_sel == 'horario' %}true{% else %}false{% endif %}">Horario</button>
       </div>
       <div class="ficha-pane-body" data-panels="sec">
         <div class="ficha-pane-panel ficha-notas" role="tabpanel" data-panel="notas" {% if sec_sel != 'notas' %}hidden{% endif %}>
@@ -411,54 +460,6 @@
           <p class="muted">Aún no hay respuesta guardada.</p>
           {% else %}
           <p class="muted">Registrado: <strong>{% if ficha.se_gradua %}Sí{% else %}No{% endif %}</strong>{% if ficha.gradua_por %} · {{ ficha.gradua_por }}{% endif %}{% if ficha.gradua_en %} · {{ ficha.gradua_en }}{% endif %}</p>
-          {% endif %}
-        </div>
-
-        <div class="ficha-pane-panel" role="tabpanel" data-panel="horario" {% if sec_sel != 'horario' %}hidden{% endif %}>
-          {% if ficha.horario %}
-          <section class="ficha-horario" data-n="{{ ficha.horario.n_dias }}">
-            <header class="ficha-horario-head">
-              {% if ficha.horario.periodo %}<span class="ficha-horario-periodo">{{ ficha.horario.periodo }}</span>{% elif ficha.periodo %}<span class="ficha-horario-periodo">{{ ficha.periodo }}</span>{% endif %}
-              {% if ficha.horario.campos %}
-              <div class="ficha-horario-extra">
-                {% for campo in ficha.horario.campos %}
-                <span>{{ campo.etiqueta }}: <strong>{{ campo.valor }}</strong></span>
-                {% endfor %}
-              </div>
-              {% endif %}
-            </header>
-            {% if ficha.horario.dias %}
-            <div class="ficha-horario-dias" role="tablist" aria-label="Día de la semana">
-              <button type="button" class="btn sm ficha-dia-tab" data-dia="todos" aria-selected="true">Todos</button>
-              {% for dia in ficha.horario.dias %}
-              <button type="button" class="btn sm secondary ficha-dia-tab" data-dia="{{ dia }}" aria-selected="false">{{ dia }}</button>
-              {% endfor %}
-            </div>
-            <div class="ficha-semana-scroll">
-            <div class="ficha-semana" data-n="{{ ficha.horario.dias|length }}">
-              {% for dia in ficha.horario.dias %}
-              <div class="ficha-dia{% if dia == 'Virtual' %} ficha-dia-virtual{% endif %}" data-dia="{{ dia }}">
-                <h4>{{ dia }}</h4>
-                {% for m in ficha.horario.por_dia[dia] %}
-                <article class="ficha-clase">
-                  {% if m.fin %}
-                  <p class="ficha-clase-hora">{{ m.inicio }} – {{ m.fin }}</p>
-                  {% else %}
-                  <p class="ficha-clase-hora">{{ m.horario or m.inicio or 'Virtual' }}</p>
-                  {% endif %}
-                  <p class="ficha-clase-nom">{{ m.nombre }}{% if m.repite_veces %} <span class="ficha-clase-repite">{% if m.repite_veces == 1 %}Repite 1 vez{% else %}Repite {{ m.repite_veces }} veces{% endif %}</span>{% endif %}</p>
-                  {% if m.modalidad %}<p class="ficha-clase-mod">{{ m.modalidad }}{% if m.codigo %} · {{ m.codigo }}{% endif %}</p>{% endif %}
-                  {% if m.profesor != '—' %}<p class="ficha-clase-prof">{{ m.profesor }}</p>{% endif %}
-                </article>
-                {% endfor %}
-              </div>
-              {% endfor %}
-            </div>
-            </div>
-            {% endif %}
-          </section>
-          {% else %}
-          <p class="muted" style="padding:1rem 1.1rem;">No hay horario cargado para este periodo.</p>
           {% endif %}
         </div>
       </div>

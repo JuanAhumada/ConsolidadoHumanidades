@@ -112,6 +112,8 @@ CATEGORIAS_FUENTE_DEFAULT: dict[str, str] = {
 
 ORDEN_CATEGORIAS_FUENTE = ["base", "priorizado", "rendimiento", "alertas"]
 
+# Obligatorios para Generar. bd12 (entrenamiento) crea filas si está cargado,
+# pero no bloquea el corte: su slot trae requerido=False.
 ARCHIVOS_FUENTE_REQUERIDOS = {"bd1", "bd2", "bd3"}
 
 ARCHIVOS_FUENTE_RETIRADOS = {

@@ -29,6 +29,7 @@ _SKIP_FILES = {"config.json", "config_fabrica.json"}
 _LANZADORES = (
     "Abrir.command",
     "Instalar.command",
+    "Instalar en Mac.html",
     "Abrir.sh",
     "Instalar.sh",
     "LEEME.txt",

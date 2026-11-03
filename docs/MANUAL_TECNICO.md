@@ -1,7 +1,8 @@
 # Manual técnico — Consolidado de Humanidades
 
-Documento para quien mantiene o extiende la aplicación. Complementa el `README.md` (arranque rápido) con arquitectura, pipeline, reglas de negocio, persistencia e interfaz.
+Documento para quien mantiene o extiende la aplicación. Complementa el `README.md` (arranque rápido) y el [manual de usuario](MANUAL_USUARIO.md). Aquí están la arquitectura, el pipeline, las reglas de negocio, la persistencia y la interfaz.
 
+**Versión de la aplicación:** 0.10-beta (`APP_VERSION` en `consolidado/version.py`; en pantalla, «beta 0.10»).
 **Versión del esquema SQL:** 13 (`SCHEMA_VERSION` en `consolidado/storage/db.py`).
 **Interfaz principal:** web FastAPI en `http://127.0.0.1:8765/`.
 
@@ -96,18 +97,27 @@ consolidado/
     priorizado_enriquecido.py Adaptación y activación de ruta
     repetidas.py             Materias repetidas / EST_MATRICULA
     ficha_estudiante.py      Vista de ficha
+    seguimiento.py           Listas web (activos, nivel ≥ 1)
+    proyeccion_grado.py      Próximos a grado
+    parcializado.py          Excel recortado por columnas y filtros
     colores_programa.py      Acento CSS por carrera
     export.py                Excel de salida (estilos)
     charts.py                Gráficas y export Power BI
+    actualizacion.py         Instalables: consulta e instala una versión nueva
     cli.py                   python main.py --entrada …
   storage/
     db.py                    Schema, versiones, filas
     usuarios.py              Login PBKDF2, roles admin/consulta
     periodos.py              Backfill Periodo actual
-    contactados.py           Check de Seguimiento
+    contactados.py           Check de Seguimiento y atenciones
     priorizados.py           Priorizado propio (global)
     alertas_propias.py       Alerta propia (global)
     alertas_fuente.py        Descartes persistentes de alerta
+    notas.py                 Notas de seguimiento
+    ediciones.py             Campos de ficha editados a mano
+    graduacion.py            «¿Se gradúa este semestre?»
+    metas.py                 Meta # y Meta % sin pisar el Excel
+    estudiantes_manuales.py  Altas que se reinyectan al generar
     modificaciones.py        Bitácora (Historial)
     versiones.py             Semilla e importar Excel como versión
   web/
@@ -139,8 +149,8 @@ En el `.exe`, `freeze_support()` evita fallos de multiprocessing del bootloader.
 Función: `generar_dataframe_consolidado` → `ejecutar_consolidado` (`core/pipeline.py`).
 
 1. Recorre `archivos_fuente` de `config.json` y toma los archivos presentes en `datos/entrada/` (o `datos/historico/` si es Datos antiguos).
-2. Tipos **auxiliares** no entran al `concat` inicial; se aplican después: `bd_rep`, `bd_alertas_*`, `bd_prio_*`, `bd_permanencia`.
-3. `bd2` (grupos priorizados) no crea filas nuevas: solo enriquece IDs ya existentes.
+2. Tipos **auxiliares** no entran al `concat` inicial; se aplican después: `bd_rep`, `bd_alertas_*`, `bd_prio_*`, `bd_permanencia`, `bd_graduacion`.
+3. `bd2` (grupos priorizados) no crea filas nuevas: solo enriquece IDs ya existentes. Quienes sí entran al `concat` son `bd1`, `bd12` (si está) y `bd3`.
 4. `preparar_archivo` lee listado + hoja `HORARIO` (solo `bd1` / `bd12` si existe).
 5. `fusionar_por_id` une por identificación normalizada.
 6. Documentos adicionales, permanencia/ruta, limpieza de becas de programas no permitidos.
@@ -156,7 +166,7 @@ Si el Excel destino del día ya existe, se añade sufijo de hora (`HHMMSS`).
 
 ## 6. Fuentes Excel
 
-Definidas en `config.json` → `archivos_fuente`. Requeridos para generar: `bd1`, `bd12`, `bd2`, `bd3` (`ARCHIVOS_FUENTE_REQUERIDOS`). Permanencia y alertas finales son opcionales.
+Definidas en `config.json` → `archivos_fuente`. Requeridos para generar: `bd1`, `bd2` y `bd3` (`ARCHIVOS_FUENTE_REQUERIDOS`). `bd12` trae `requerido: false`: no bloquea Generar y, si está cargado, sus filas entran al consolidado igual que las de `bd1`. Permanencia, repetidas y alertas son opcionales y no crean estudiantes.
 
 | Id / tipo | Uso | Hoja típica |
 |-----------|-----|-------------|
@@ -205,10 +215,11 @@ Tras fusionar, `_limpiar_becas_programa_no_permitido` borra tipo/total/funcionar
 
 | Concepto | Origen | Ejemplo |
 |----------|--------|---------|
-| Periodo de la **versión** | Fecha del corte: ene–jun → `YYYY-1`, jul–dic → `YYYY-2` | `2026-2` |
+| Periodo de la **versión** | `Periodo actual` más frecuente del corte (`periodo_de_consolidado`). Si nadie lo trae, la fecha: ene–jun → `YYYY-1`, jul–dic → `YYYY-2` | `2026-1` |
 | **Periodo actual** del alumno | `COD_PERIODO` / `COD_PENSUM` (5 dígitos) | `20261` → `2026-1` |
+| Proximidad de cohorte en el puntaje de ruta | Periodo de calendario de hoy (`_periodo_calendario`), no el de la versión | ene–jun del año en curso |
 
-El horario de la ficha usa el periodo actual del alumno.
+El horario de la ficha usa el periodo actual del alumno. Un empate de frecuencias se resuelve con el periodo más reciente.
 
 **Activos / graduados:** si en permanencia la observación de seguimiento contiene «graduado», `Activos=False`, puntaje 0 y detalle «Graduado». No entran a Seguimiento.
 
@@ -224,28 +235,41 @@ Puntaje = Beca + Priorizado + Repitiendo + Reintegro + Propio + Activación + Ru
 
 | Componente | Regla | Máx. |
 |------------|--------|------|
-| Beca | Total &lt; 1 M → 1; &lt; 5 M → 2; ≥ 5 M → 3. Se **divide a la mitad** si el responsable es 0, NO o Call Center | 3 |
-| Priorizado | Discapacidad +3; cada otro grupo +1; ajuste razonable +2; recomendación +1 | suma |
+| Beca | Total &lt; 1 M → 1; &lt; 5 M → 2; ≥ 5 M → 3. Si el responsable es 0, NO o Call Center se divide entre 2 y se redondea al entero par: **1 → 0, 2 → 1, 3 → 2** | 3 |
+| Priorizado | Discapacidad +3; cada otro grupo de la lista +1; ajuste razonable +2; recomendación +1. Se suman | suma |
 | Repitiendo | 5 o más → 1; 1–2 → 2; 3–4 → 3 | 3 |
 | Reintegro | 1 → 1; 2 o más → 3 | 3 |
-| Propio | Marca de priorizado propio | 3 |
-| Activación | Activación de ruta = Sí | 20 |
-| Ruta | Créditos &gt;90 % → 1; &gt;70 % → 0,5. Opción de grado / inglés: Finalizado 1, Matriculado 0,5. Saber Pro: Finalizado 1, Pagado 0,5 | 4 |
+| Propio | Marca de priorizado propio (`PESO_PRIORIZADO_PROPIO`) | **10** |
+| Activación | Activación de ruta = Sí (`PESO_ACTIVACION_RUTA`) | 20 |
+| Ruta | Créditos &gt;90 % → 1; &gt;70 % → 0,5. Opción de grado e inglés: Finalizado 1, Matriculado 0,5. Saber Pro: Finalizado 1, Pagado 0,5. Cohorte de graduación: este periodo o el siguiente → 1; dos periodos adelante → 0,5 | 5 |
+
+Otros grupos de priorizado (cada uno +1, si el texto del motivo los contiene): minoría racial, LGTBI+, víctima de conflicto armado, zona de difícil acceso, N.A.
+
+Un porcentaje de créditos guardado como fracción (0,91) se pasa a 91 antes de puntuar (`_pct_creditos_num`).
 
 **Nivel** (`_nivel_desde_puntaje`):
 
 | Nivel | Nombre | Condición |
 |-------|--------|-----------|
-| 5 | Crítico | Activación (20 pts) |
-| 4 | Muy alto | Puntaje ≥ 10 |
+| 5 | Crítico | Activación (20 pts), aunque el resto sume menos |
+| 4 | Muy alto | Puntaje ≥ 10 (un priorizado propio, solo, ya entra aquí) |
 | 3 | Alto | ≥ 7 |
 | 2 | Medio | ≥ 4 |
 | 1 | Bajo | ≥ 1 |
-| 0 | Sin señal | 0 (un 0,5 de ruta **no** entra a Seguimiento) |
+| 0 | Sin señal | &lt; 1 (un 0,5 de ruta, solo, **no** entra a Seguimiento) |
 
-**Color de fila en Excel:** el componente con mayor puntaje pinta la fila (rojo activación, morado priorizado/propio, naranja beca, azules reintegro/repitiendo, esmeralda ruta, amarillo/verde empates, gris si solo queda beca diluida). Hex en `config.json` → `colores_prioridad`.
+Quien en permanencia figura como graduado queda con `Activos` en falso, puntaje 0 y detalle «Graduado».
 
-**Color de acento en la web** (no es el del Excel): `colores_programa.py` — Psicología `#7A1212`, Comunicación `#1B3A8C`, Licenciatura `#4B5320`, Entrenamiento `#B3942E`.
+**Color de fila en Excel** (`color_excel_fila`):
+
+1. Rojo si hay activación, o si dos o más componentes valen 3 o más.
+2. Si no, el componente más alto: morado (priorizado o propio), naranja (beca), azul reintegro, azul repitiendo, esmeralda (ruta).
+3. Empate en 2 → amarillo. Empate en 1 → verde.
+4. Gris solo cuando la única señal es una beca ya dividida (responsable 0, NO o Call Center).
+
+El tono es más intenso cuanto más alto es ese componente. Los hex viven en `config.json` → `colores_prioridad`.
+
+**Color de acento en la web** (no es el del Excel): `colores_programa.py` — Psicología `#7A1212`, Comunicación `#1B3A8C`, Licenciatura `#1E5A38`, Entrenamiento `#B3942E`.
 
 ---
 
@@ -253,9 +277,11 @@ Puntaje = Beca + Priorizado + Repitiendo + Reintegro + Propio + Activación + Ru
 
 `listar_seguimiento`: última versión SQL, estudiantes **activos** y **nivel ≥ 1**.
 
-Pestañas (`CATEGORIAS_SEGUIMIENTO`): General (puntaje total), Beca, Priorizado, Repitiendo, Reintegro, Propio, Activación, Ruta, Alertas. En pestañas de componente se muestra ese puntaje, no el total; Alertas muestra recuento.
+Pestañas (`CATEGORIAS_SEGUIMIENTO`): General (puntaje total), Beca, Priorizado, Repitiendo, Reintegro, Activación, Ruta y Notas. En una pestaña de componente se muestra ese puntaje, no el total. Notas ordena por cantidad de anotaciones.
 
-El check «contactado» es **global** (`priorizados_contactados`), no por versión.
+«Propio» no es pestaña: `categoria_seguimiento("propio")` abre Priorizado, y el motivo «Propio» se puede marcar en el filtro de esa vista. La ruta antigua `/alertas` cae en General; `/priorizados` redirige a Seguimiento.
+
+El check «contactado» es **global** (`priorizados_contactados`). Cada marca también deja una fila en `seguimiento_atenciones` (fecha y pestaña) para Estadísticas. Las notas viven en `seguimiento_notas` y se pueden exportar a Excel.
 
 ---
 
@@ -282,54 +308,81 @@ Clave: `(identificacion, version_id)`. `fila_json` reconstruye la ficha; las col
 | `priorizados_propios` | Marca propia |
 | `alertas_propias` | Alerta propia |
 | `priorizados_contactados` | Check de Seguimiento |
+| `seguimiento_atenciones` | Cada marca: identificación, pestaña y fecha (única por los tres) |
+| `seguimiento_notas` | Observaciones de la ficha y de Seguimiento |
 | `alertas_descartadas` | Tipos de alerta fuente quitados a mano |
+| `estudiante_gradua_semestre` | Sí / No de «¿Se gradúa este semestre?» |
+| `estudiante_ediciones` | Campos de ficha editados; se reaplican al generar |
+| `estudiantes_manuales` | Alta a mano (admin); se reinyectan al generar si no vinieron en los Excel |
+| `metas_grado_override` | Meta # y Meta % de graduación, por periodo y programa |
 | `usuarios` | Login |
 | `modificaciones` | Historial de acciones |
-| `estudiantes_manuales` | Alta a mano (admin); se reinyectan al generar si no vinieron en los Excel |
 | `schema_meta` | Versión de esquema |
 
 Claves de usuario: PBKDF2-HMAC-SHA256, 200 000 iteraciones, sal por usuario (`usuarios.hash_clave`). Nunca en texto plano. Si la tabla está vacía se crea `admin` / `admin`.
 
 ---
 
-## 11. Interfaz web
+## 11. Proyección, metas, parcializado y notas
 
-`consolidado/web/app.py`. Plantillas en `web/templates/`, estilos en `web/static/app.css`.
+**Proyección** (`core/proyeccion_grado.py`, `/proyeccion`). Entran activos con cohorte o periodo de grado cercano, muchos créditos, u opción de grado / inglés / Saber Pro en curso. La marca Sí/No de «¿Se gradúa este semestre?» es global (`estudiante_gradua_semestre`) y parte la vista en «Aún no» y «Se gradúan». El orden es por cohorte o por porcentaje de créditos.
 
-Cada pestaña del menú tiene un **?** (`manual_usuario.py` + overlay `_ayuda.html`). Los fallos de la web se muestran como tarjetas, no como consola.
+**Metas** (`core/permanencia.py` + `storage/metas.py`). Las gráficas leen el Excel de Permanencia en vivo. El administrador puede cambiar Meta # y Meta % en `metas_grado_override` (`POST /metas/guardar`) sin reescribir el libro. El tramo de proyección lo calcula `asignar_graficas_metas`.
 
-Middleware: si no hay sesión → login (API: 401). Rutas admin sin rol admin → inicio con error.
+**Parcializado** (`core/parcializado.py`). Arma un Excel de cualquier versión, con carreras, beca, nivel, cohorte y pensum, y solo las columnas marcadas. Hojas: principal, Becas, Priorizados y Anotaciones. Consulta puede descargarlo; no genera un corte nuevo.
 
-**Rol `consulta`:** Inicio, Estudiante, Seguimiento, Metas, Gráficas, Información, Versiones (listar y descargar Excel).
-
-**Rol `admin`:** lo anterior más Data (`/archivos`, upload, `/generar`), Configuración, Usuarios, Datos antiguos, Historial, importar/generar versión y crear estudiantes a mano (`/estudiante/crear`).
-
-Prefijos solo admin: `/config`, `/usuarios`, `/archivos`, `/upload`, `/datos-antiguos`, `/modificaciones`, `/generar`, más `/versiones/importar`, `/versiones/generar` y `/estudiante/crear`.
-
-Rutas útiles:
-
-| Ruta | Función |
-|------|---------|
-| `/` | Inicio (resumen + metas) |
-| `/estudiante/{id}` | Ficha |
-| `/estudiante/crear` | Admin: alta de estudiante |
-| `/proyeccion` | Próximos a grado (`orden=cohorte` o `pct`) |
-| `/seguimiento` | Listas por categoría |
-| `/versiones/ultima/excel` | Descargar último Excel |
-| `/versiones/generar` | Admin: nuevo corte |
-| `/api/buscar` | Autocompletar ficha |
-| `/api/grafica` | Datos de gráfica |
-| `/api/grafica/powerbi` | Excel para Power BI |
-
-Consultor en Versiones: **Descargar último Excel**. Admin: selector descargar vs generar nuevo.
+**Notas y ediciones.** `seguimiento_notas` guarda texto con fecha y usuario. `estudiante_ediciones` pisa campos de Priorizado y de ruta al volver a generar (`_aplicar_ediciones_ficha`), salvo en Datos antiguos. Las notas de facultad de la pantalla Información viven en `config.json` → `info_puntajes.notas`, no en SQL.
 
 ---
 
-## 12. Configuración
+## 12. Interfaz web
+
+`consolidado/web/app.py`. Plantillas en `web/templates/`, estilos en `web/static/app.css`.
+
+Cada pestaña del menú tiene un **?** (`manual_usuario.py` + overlay `_ayuda.html`). El texto para quien usa la aplicación, pantalla por pantalla, está en [MANUAL_USUARIO.md](MANUAL_USUARIO.md). Los fallos de la web se muestran como tarjetas, no como consola.
+
+Middleware: si no hay sesión → login (API: 401). Rutas admin sin rol admin → inicio con error.
+
+**Rol `consulta`:** Inicio, Estudiante, Seguimiento, Proyección, Metas (lectura), Gráficas, Información, Versiones (listar y descargar) y Parcializado.
+
+**Rol `admin`:** lo anterior más Data, Configuración, Usuarios, Datos antiguos, Historial, generar o importar, alta manual (`/estudiante/crear`) y guardar metas (`/metas/guardar`).
+
+Prefijos solo admin (`_PREFIJOS_ADMIN`): `/config`, `/usuarios`, `/archivos`, `/upload`, `/datos-antiguos`, `/modificaciones`, `/generar`, `/api/documento`, `/api/fuente`. Rutas extra: `/versiones/importar`, `/versiones/generar`, `/estudiante/crear`, `/metas/guardar`.
+
+| Ruta | Función |
+|------|---------|
+| `/` | Inicio: conteo de la última versión y acceso al Excel |
+| `/estudiante`, `/estudiante/{id}` | Búsqueda y ficha |
+| `/estudiante/crear` | Admin: alta manual |
+| `/estudiante/editar`, `/estudiante/editar/restablecer` | Guardar o quitar ediciones de ficha |
+| `/estudiante/gradua` | Marca de graduación del semestre |
+| `/seguimiento` | Listas por categoría, carrera, beca y motivo |
+| `/seguimiento/estadisticas` | Atenciones por día y por pestaña |
+| `/seguimiento/marcar` | Check de contactado |
+| `/proyeccion` | Próximos a grado (`orden=cohorte` o `pct`) |
+| `/metas`, `/metas/guardar` | Gráficas de permanencia; el POST es admin |
+| `/graficas`, `/api/grafica`, `/api/grafica/powerbi` | Tablero y export para Power BI |
+| `/informacion`, `/colores` | Fórmula, niveles y colores (la segunda redirige a la primera) |
+| `/versiones`, `/versiones/ultima/excel`, `/versiones/{id}/excel` | Historial de cortes y descarga |
+| `/parcializado` | Excel recortado |
+| `/notas/anadir`, `/notas/quitar`, `/notas/excel` | Anotaciones y su export |
+| `/archivos`, `/upload/…`, `/generar` | Admin: fuentes y nuevo corte |
+| `/datos-antiguos` | Admin: fuentes en `datos/historico/` |
+| `/modificaciones` | Admin: bitácora |
+| `/config`, `/usuarios` | Admin |
+| `/api/buscar` | Autocompletar ficha |
+| `/api/actualizacion`, `/api/actualizacion/aplicar` | Solo en el instalable |
+| `/api/apagar` | Cierra el servidor local al cerrar la pestaña |
+
+`/priorizados` y `/alertas` son rutas viejas: redirigen a Seguimiento.
+
+---
+
+## 13. Configuración
 
 | Archivo | Rol |
 |---------|-----|
-| `config.json` | Config viva (slots, aliases, programas, colores) |
+| `config.json` | Config viva (slots, aliases, programas, colores, `info_puntajes.notas`) |
 | `config_fabrica.json` | Restaurar de fábrica (la UI puede preservar interfaz/salida) |
 | `consolidado/config/settings.py` | Defaults en código |
 
@@ -342,7 +395,7 @@ Al cargar, `_fusionar_con_default` **añade** claves y columnas nuevas del códi
 
 ---
 
-## 13. Ejecutable Windows y paquetes Mac / Linux
+## 14. Ejecutable Windows y paquetes Mac / Linux
 
 ```
 build_exe.bat
@@ -351,15 +404,17 @@ python empaque/macos/armar_paquete.py
 
 El `.exe` de PyInstaller va **sin consola** (`console=False`). Los avisos de fallo son tarjetas (Tk en Python, formulario en el lanzador). El log queda en `datos/servidor.log`.
 
-**Windows:** doble clic en `ConsolidadoHumanidades.exe`. **Mac:** extraer `release/ConsolidadoHumanidades-macOS.zip`, abrir `Instalar.command` (Python 3.11+) y luego la aplicación. **Linux:** extraer `release/ConsolidadoHumanidades-Linux.zip` y `./Instalar.sh`. Los ZIP de Mac y Linux se pueden armar en Windows; un binario nativo exige esa plataforma. Manual de cada pantalla: **?** en el menú (`consolidado/web/manual_usuario.py`).
+**Windows:** doble clic en `ConsolidadoHumanidades.exe`. **Mac:** extraer `release/ConsolidadoHumanidades-macOS.zip` y abrir `Instalar en Mac.html` (el comando quita la cuarentena, instala Python 3.11+ si falta y llama a `Instalar.command`). **Linux:** extraer `release/ConsolidadoHumanidades-Linux.zip` y `./Instalar.sh`. Los ZIP de Mac y Linux se pueden armar en Windows; un binario nativo exige esa plataforma. Manual de cada pantalla: **?** en el menú (`consolidado/web/manual_usuario.py`).
 
 El lanzador Windows está en `empaque/`. Si el paquete de `dist/` no es válido, extrae `release/ConsolidadoHumanidades-Windows.zip` a `%LOCALAPPDATA%\ConsolidadoHumanidades\app`.
 
 No publique a git desde `build_exe.bat`.
 
+**Actualización** (`core/actualizacion.py`). En el instalable, «Buscar actualización» compara `APP_VERSION` con la rama `Torre` y sustituye el paquete sin borrar `datos/`, `salida/` ni `config.json`. En el código de desarrollo el botón no aparece (`es_paquete_actualizable` es falso).
+
 ---
 
-## 14. Convenciones y límites
+## 15. Convenciones y límites
 
 - Los `.xlsx` de `datos/entrada/` y la `.db` **no** se versionan (datos personales).
 - `ArchivosPrueba2026-1.zip` (Excels de prueba, ~19 MB) **sí** se versiona en git normal (< 100 MB).
@@ -373,7 +428,7 @@ No publique a git desde `build_exe.bat`.
 
 ---
 
-## 15. Arranque de desarrollo
+## 16. Arranque de desarrollo
 
 ```bat
 python -m venv .venv

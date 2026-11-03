@@ -509,7 +509,7 @@ def construir_vista_ficha(cfg: dict, fila: dict, *, num_materias: int) -> dict:
             fila,
             cfg,
             clave="ruta",
-            titulo="Ruta de grado",
+            titulo="Proyección a Grado",
             columnas=list(COLUMNAS_RUTA_GRADO),
             extras=extras_ruta,
         ),
@@ -647,7 +647,7 @@ def formulario_alta_estudiante(
         },
         {
             "clave": "ruta",
-            "titulo": "Ruta de grado",
+            "titulo": "Proyección a Grado",
             "campos": tomar(list(COLUMNAS_RUTA_GRADO) + extras_ruta),
         },
         {"clave": "becas", "titulo": "Becas", "campos": tomar(becas_cols)},

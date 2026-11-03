@@ -188,32 +188,6 @@
   {% endfor %}
 </div>
 
-{% if cat == 'alertas' and alertas_propias %}
-<div class="card seg-panel">
-  <h3>Alertas propias</h3>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Identificación</th><th>Nombre</th><th>Detalle</th><th></th></tr></thead>
-      <tbody>
-      {% for a in alertas_propias %}
-        <tr>
-          <td><a href="/estudiante/{{ a.identificacion }}">{{ a.identificacion }}</a></td>
-          <td>{{ a.nombre }}</td>
-          <td>{{ a.detalle }}</td>
-          <td>
-            <form method="post" action="/alertas/quitar">
-              <input type="hidden" name="identificacion" value="{{ a.identificacion }}"/>
-              <button class="btn sm danger" type="submit">Quitar</button>
-            </form>
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-{% endif %}
-
 <form id="form-marcar" method="post" action="/seguimiento/marcar" hidden>
   <input type="hidden" name="identificacion" id="marcar-id"/>
   <input type="hidden" name="contactado" id="marcar-on"/>

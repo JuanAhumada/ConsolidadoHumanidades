@@ -389,8 +389,13 @@ def _es_priorizado(val) -> bool:
 
 
 def color_excel_fila(row: dict) -> str | None:
-    """
-    Color de fondo de la fila en el Excel consolidado según componentes de puntaje.
+    """Color de la fila en el Excel según el componente que manda.
+
+    Rojo si hay activación o si dos o más componentes valen 3 o más.
+    Si no hay empate, pinta el componente más alto (morado, naranja, azules, esmeralda).
+    Empate en 2 → amarillo; empate en 1 → verde.
+    Gris solo cuando la única señal es una beca ya dividida (responsable 0, NO o Call Center).
+    El tono es más intenso cuanto más alto es ese componente.
     """
     colores = colores_prioridad_efectivos()
     puntajes = _puntajes_componentes_fila(row)
@@ -465,6 +470,11 @@ def _funcionario_reduce_beca(funcionario) -> bool:
 
 
 def _puntos_beca(total, funcionario) -> int:
+    """1 si el monto es menor de 1 millón, 2 si es menor de 5, 3 en adelante.
+
+    Si el responsable es 0, NO o Call Center, el puntaje se divide entre 2 y
+    se redondea al entero par más cercano: 1 → 0, 2 → 1, 3 → 2.
+    """
     monto = _parsear_monto_beca(total)
     if monto is None:
         return 0
@@ -480,6 +490,7 @@ def _puntos_beca(total, funcionario) -> int:
 
 
 def _puntos_priorizado(motivo, adaptacion, es_priorizado_fila: bool) -> int:
+    """Suma discapacidad (+3), cada otro grupo (+1), ajuste (+2) y recomendación (+1)."""
     puntos = 0
     if es_priorizado_fila:
         texto = str(motivo or "").upper()
@@ -497,6 +508,7 @@ def _puntos_priorizado(motivo, adaptacion, es_priorizado_fila: bool) -> int:
 
 
 def _puntos_repitiendo(val) -> int:
+    """5 o más materias → 1; 1 o 2 → 2; 3 o 4 → 3. Cero o vacío no puntúa."""
     if _es_nulo(val):
         return 0
     try:
@@ -515,6 +527,7 @@ def _puntos_repitiendo(val) -> int:
 
 
 def _puntos_reintegro(val) -> int:
+    """Un reintegro → 1 punto; dos o más → 3."""
     if _es_nulo(val):
         return 0
     try:
@@ -529,10 +542,12 @@ def _puntos_reintegro(val) -> int:
 
 
 def _puntos_propio(es_propio: bool) -> int:
+    """Priorizado propio: 10 puntos. Con solo esa marca el nivel queda en 4."""
     return PESO_PRIORIZADO_PROPIO if es_propio else 0
 
 
 def _puntos_activacion(val) -> int:
+    """Activación de ruta afirmativa: 20 puntos y, con eso, nivel 5."""
     return PESO_ACTIVACION_RUTA if _es_priorizado(val) else 0
 
 
@@ -545,6 +560,11 @@ def fmt_pts(n: float | int) -> str:
 
 
 def _pct_creditos_num(val) -> float:
+    """Porcentaje en escala 0–100.
+
+    Un valor entre -1,5 y 1,5 (por ejemplo 0,91 o el 91 % guardado como 0,91)
+    se trata como fracción y se multiplica por 100.
+    """
     if _es_nulo(val):
         return 0.0
     if isinstance(val, bool):
@@ -613,6 +633,7 @@ def _puntos_proximidad_cohorte(row: dict, periodo_actual: str) -> float:
 
 
 def _puntos_ruta(row: dict, periodo_actual: str) -> float:
+    """Créditos + opción de grado + inglés + Saber Pro + cercanía al cohorte. Máximo 5."""
     return (
         _puntos_pct_creditos(row.get(_COL_PCT_CREDITOS))
         + _puntos_estado_ruta(
@@ -635,6 +656,10 @@ def _puntos_ruta(row: dict, periodo_actual: str) -> float:
 
 
 def _nivel_desde_puntaje(puntaje: float, ptje_activacion: int) -> int:
+    """5 solo con activación. Si no: ≥10 → 4, ≥7 → 3, ≥4 → 2, ≥1 → 1, resto 0.
+
+    Un 0,5 de ruta, solo, queda en 0 y no entra a Seguimiento.
+    """
     if ptje_activacion >= PESO_ACTIVACION_RUTA:
         return 5
     if puntaje >= 10:
