@@ -41,18 +41,7 @@ def main() -> None:
         help="Ruta del Excel de salida. Si se omite, se genera automáticamente "
         "como estudiantes_consolidado_{periodo}_{fecha}.xlsx en salida/.",
     )
-    parser.add_argument(
-        "--gui",
-        action="store_true",
-        help="Abre la interfaz gráfica de configuración y consolidado.",
-    )
     args = parser.parse_args()
-
-    if args.gui:
-        from consolidado.gui import main as gui_main
-
-        gui_main()
-        return
 
     aplicar_config()
 
@@ -67,10 +56,10 @@ def main() -> None:
             raise SystemExit(f"No hay archivos .xlsx ni .xlsm en {entrada}.")
         salida: Path | None = args.salida
     else:
-        archivos_gui = elegir_cuatro_excels_en_explorador()
-        if archivos_gui is None:
+        elegidos = elegir_cuatro_excels_en_explorador()
+        if elegidos is None:
             raise SystemExit("Operación cancelada.")
-        archivos = archivos_gui
+        archivos = elegidos
         salida = args.salida
 
     consolidado, salida = ejecutar_consolidado(

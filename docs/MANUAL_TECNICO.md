@@ -27,7 +27,6 @@ No hay un maestro único de estudiante: cada generación es un snapshot `(identi
 | Servidor | Uvicorn (`127.0.0.1:8765`) |
 | Sesión | Starlette `SessionMiddleware`, cookie `humanidades_sesion`, 12 h |
 | BD | SQLite `datos/consolidado.db` |
-| GUI legado | CustomTkinter (`python main.py --gui`) |
 | Empaque Windows | PyInstaller (`build_exe.bat` → `dist/ConsolidadoHumanidades/`) |
 | Empaque Mac / Linux | ZIP con código + instalador (`python empaque/macos/armar_paquete.py`) |
 
@@ -55,7 +54,6 @@ flowchart TB
   end
   subgraph ui [Interfaces]
     WEB[web FastAPI]
-    GUI[gui CustomTkinter]
     CLI[core.cli]
   end
   XLSX --> PIPE
@@ -66,7 +64,6 @@ flowchart TB
   SQL --> WEB
   SQL --> SEG
   WEB --> PIPE
-  GUI --> PIPE
   CLI --> PIPE
 ```
 
@@ -80,7 +77,7 @@ flowchart TB
 ## 4. Mapa del código
 
 ```
-main.py                      Entrada: web / --gui / CLI
+main.py                      Entrada: web / CLI
 consolidado/
   paths.py                   PROJECT_ROOT y BUNDLE_DIR
   config/settings.py         Defaults, aliases, fusión con JSON
@@ -126,7 +123,6 @@ consolidado/
     manual_usuario.py        Textos del «?» por pestaña
     avisos.py                Tarjetas si el .exe falla
     templates/  static/
-  gui/                       Escritorio legado
 docs/MANUAL_TECNICO.md       Este documento
 empaque/                     Lanzador Windows (sin consola)
 ```
@@ -136,7 +132,6 @@ Punto de entrada (`main.py`):
 | Comando | Efecto |
 |---------|--------|
 | `python main.py` / `--web` | Uvicorn + recarga; abre el navegador |
-| `python main.py --gui` | CustomTkinter |
 | `python main.py --entrada <carpeta>` | CLI: lee los `.xlsx` de esa carpeta |
 | `.exe` | Igual que la web, **sin** `reload` (pasa el objeto `app`) |
 

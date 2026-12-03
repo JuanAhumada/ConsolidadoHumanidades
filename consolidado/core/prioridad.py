@@ -283,10 +283,6 @@ def colores_prioridad_efectivos() -> dict[str, str]:
     return dict(_COLORES_RUNTIME)
 
 
-def niveles_prioridad_para_gui() -> list[dict]:
-    return list(METADATA_NIVELES)
-
-
 def colores_fila_para_gui() -> list[dict]:
     colores = colores_prioridad_efectivos()
     return [

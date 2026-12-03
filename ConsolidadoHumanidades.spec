@@ -33,11 +33,10 @@ hiddenimports += [
     "openpyxl",
     "PIL",
     "PIL.Image",
-    "PIL.ImageDraw",
     "tkinter",
 ]
 
-for pkg in ("customtkinter", "polars", "fastexcel", "uvicorn", "fastapi", "starlette", "jinja2"):
+for pkg in ("polars", "fastexcel", "uvicorn", "fastapi", "starlette", "jinja2"):
     collected = collect_all(pkg)
     datas += collected[0]
     binaries += collected[1]
@@ -52,7 +51,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter.test", "matplotlib", "numpy.tests"],
+    excludes=["tkinter.test", "matplotlib", "numpy.tests", "customtkinter"],
     noarchive=False,
     optimize=0,
 )

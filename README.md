@@ -2,7 +2,7 @@
 
 Aplicación para fusionar Excels de estudiantes (matriculados, becas, priorizados, alertas, horarios) en un consolidado con puntaje de prioridad, fichas, seguimiento y versiones históricas.
 
-La interfaz principal es **web** (FastAPI). También hay GUI de escritorio y CLI. Versión **0.10-beta** (beta 0.10). Usuario inicial: **admin** / **admin**.
+La interfaz es **web** (FastAPI). También hay CLI. Versión **0.10-beta** (beta 0.10). Usuario inicial: **admin** / **admin**.
 
 Guías: [manual de usuario](docs/MANUAL_USUARIO.md) y [manual técnico](docs/MANUAL_TECNICO.md). Dentro de la aplicación, el signo **?** de cada pantalla abre la misma ayuda.
 
@@ -68,10 +68,8 @@ Abre la web en el navegador. Usuario inicial: **admin** / **admin** (cámbielo e
 |---------|----------|
 | `python main.py` | Web (FastAPI + Jinja) |
 | `python main.py --web` | Igual |
-| `python main.py --gui` | Escritorio CustomTkinter |
 | `python main.py generar …` | CLI del consolidado |
 | `python -m consolidado.web` | Web |
-| `python -m consolidado.gui` | GUI |
 
 ## Roles
 
@@ -183,7 +181,7 @@ Los `.xlsx` sueltos y la `.db` **no van al repositorio** (datos de estudiantes).
 ## Mapa del código
 
 ```
-main.py                 Punto de entrada (web / gui / cli)
+main.py                 Punto de entrada (web / cli)
 consolidado/
   paths.py              Raíz del proyecto (o carpeta del .exe)
   config/               JSON + defaults de columnas y aliases
@@ -210,7 +208,6 @@ consolidado/
     services.py         Generar / estado de archivos
     manual_usuario.py   Textos del «?» por pestaña
     avisos.py           Tarjetas si el .exe no arranca
-  gui/                  CustomTkinter (legado, aún usable)
 docs/MANUAL_TECNICO.md  Arquitectura y reglas
 empaque/                Lanzador Windows y paquetes Mac/Linux
 ```

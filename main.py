@@ -1,7 +1,7 @@
 """
 Punto de entrada del consolidado.
 
-Sin argumentos abre la web. --gui abre CustomTkinter. El resto se delega a la CLI.
+Sin argumentos abre la web. El resto se delega a la CLI.
 """
 from __future__ import annotations
 
@@ -27,12 +27,6 @@ def _run() -> None:
         from consolidado.web.app import main as web_main
 
         web_main()
-        return
-
-    if args[0] in {"--gui", "gui"}:
-        from consolidado.gui import main as gui_main
-
-        gui_main()
         return
 
     if args[0] in {"--web", "web"}:

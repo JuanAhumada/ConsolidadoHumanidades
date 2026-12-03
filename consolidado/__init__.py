@@ -5,8 +5,7 @@ Subpaquetes:
 - config: JSON vivo + defaults
 - core: pipeline y reglas
 - storage: SQLite y marcas globales
-- web: FastAPI (interfaz principal)
-- gui: escritorio (legado)
+- web: FastAPI (interfaz)
 """
 
 from consolidado.version import APP_VERSION as __version__
